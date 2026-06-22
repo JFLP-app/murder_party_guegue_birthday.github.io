@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Le Manoir de Valombre — Prototype Murder Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="theme.css" />
+<style>
+  html, body { margin: 0; height: 100%; background: #100c08; }
+  #root { height: 100vh; }
+  .seg-btn {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 9px 18px; border-radius: 4px; cursor: pointer; border: 1px solid transparent;
+    background: transparent; color: var(--cream-faint); transition: all .15s ease;
+  }
+  .seg-btn.active { background: var(--wood); border-color: var(--wood-edge); color: var(--gold-bright); }
+  .step-chip {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 6px 11px; border-radius: 3px; cursor: pointer; white-space: nowrap;
+    color: var(--cream-faint); border: 1px solid transparent; transition: all .15s ease;
+  }
+  .step-chip.active { color: #1a130a; background: linear-gradient(180deg,var(--gold-bright),var(--gold)); }
+  .step-chip.done { color: var(--cream-dim); }
+  .nav-arrow {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--wood-edge);
+    background: var(--wood); color: var(--cream); font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .nav-arrow:disabled { opacity: 0.3; cursor: default; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="ui.jsx"></script>
+<script type="text/babel" src="plan.jsx"></script>
+<script type="text/babel" src="player.jsx"></script>
+<script type="text/babel" src="mj.jsx"></script>
+
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "pov": "Le Tueur",
+  "mechanic": "Scan QR (proximité)",
+  "accent": [
+    "#c6a256",
+    "#e3c578",
+    "#8a6f38"
+  ]
+}/*EDITMODE-END*/;
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [view, setView] = React.useState('player');
+  const [idx, setIdx] = React.useState(0);
+  const [scale, setScale] = React.useState(1);
+
+  const role = t.pov === 'Le Tueur' ? 'killer' : 'innocent';
+  const mechanic = (t.mechanic || '').startsWith('Code') ? 'code' : 'scan';
+  const steps = getSteps(role);
+  const clamped = Math.min(idx, steps.length - 1);
+  const stepKey = steps[clamped];
+
+  // mise à l'échelle du téléphone selon la hauteur dispo
+  React.useEffect(() => {
+    const fit = () => {
+      const h = window.innerHeight - 188;
+      setScale(Math.min(1, Math.max(0.5, h / 874)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+
+  const accent = t.accent || TWEAK_DEFAULTS.accent;
+  const rootStyle = {
+    height: '100%', display: 'flex', flexDirection: 'column',
+    '--gold': accent[0], '--gold-bright': accent[1], '--gold-deep': accent[2],
+  };
+
+  const goNext = () => setIdx(i => Math.min(i + 1, steps.length - 1));
+  const goPrev = () => setIdx(i => Math.max(i - 1, 0));
+  const restart = () => setIdx(0);
+
+  return (
+    <div className="manor-bg" style={rootStyle}>
+      {/* ===== en-tête : toggle ===== */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 24px', borderBottom: '1px solid var(--wood-edge)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ color: 'var(--gold)', fontSize: 18 }}>♠</span>
+          <div>
+            <div className="label" style={{ fontSize: 9 }}>Prototype · Murder Party temps réel</div>
+            <div className="t-display" style={{ color: 'var(--cream)', fontSize: 17, lineHeight: 1.1 }}>Le Manoir de Valombre</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 6, padding: 4, background: 'rgba(0,0,0,0.25)', borderRadius: 6, border: '1px solid var(--wood-edge)' }}>
+          <button className={"seg-btn " + (view === 'player' ? 'active' : '')} onClick={() => setView('player')}>▢ Vue Joueur</button>
+          <button className={"seg-btn " + (view === 'mj' ? 'active' : '')} onClick={() => setView('mj')}>♛ Console MJ</button>
+        </div>
+      </div>
+
+      {/* ===== corps ===== */}
+      {view === 'player' ? (
+        <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+          {/* téléphone */}
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
+            <div style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}>
+              <IOSDevice dark width={402} height={874}>
+                <PlayerApp stepKey={stepKey} role={role} mechanic={mechanic} goNext={goNext} restart={restart} />
+              </IOSDevice>
+            </div>
+          </div>
+          {/* rail de navigation des écrans */}
+          <div style={{ width: 220, flexShrink: 0, borderLeft: '1px solid var(--wood-edge)', padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto' }} className="scroll">
+            <div>
+              <div className="label" style={{ marginBottom: 4 }}>Parcours</div>
+              <div className="t-mono" style={{ fontSize: 10, color: 'var(--cream-faint)' }}>
+                {role === 'killer' ? 'POV · Le Tueur' : 'POV · Innocent'}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {steps.map((s, i) => (
+                <button key={s} className={"step-chip " + (i === clamped ? 'active' : i < clamped ? 'done' : '')}
+                  onClick={() => setIdx(i)} style={{ textAlign: 'left' }}>
+                  {String(i + 1).padStart(2, '0')} · {STEP_LABELS[s]}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 12 }}>
+              <button className="nav-arrow" onClick={goPrev} disabled={clamped === 0}>‹</button>
+              <button className="nav-arrow" onClick={goNext} disabled={clamped === steps.length - 1} style={{ flex: 1, width: 'auto', borderRadius: 22, fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: '0.1em' }}>SUIVANT ›</button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <MJConsole />
+        </div>
+      )}
+
+      {/* ===== Tweaks ===== */}
+      <TweaksPanel title="Tweaks">
+        <TweakSection label="Point de vue" />
+        <TweakRadio label="Vous incarnez" value={t.pov} options={['Innocent', 'Le Tueur']}
+          onChange={(v) => { setTweak('pov', v); setIdx(0); }} />
+        <TweakSection label="Ancrage du meurtre" />
+        <TweakRadio label="Mécanique" value={t.mechanic} options={['Scan QR (proximité)', 'Code victime']}
+          onChange={(v) => setTweak('mechanic', v)} />
+        <TweakSection label="Ambiance" />
+        <TweakColor label="Dorure" value={t.accent}
+          options={[['#c6a256','#e3c578','#8a6f38'], ['#c0884a','#e0a868','#855426'], ['#b59f6e','#d8c58a','#7a6a40']]}
+          onChange={(v) => setTweak('accent', v)} />
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
